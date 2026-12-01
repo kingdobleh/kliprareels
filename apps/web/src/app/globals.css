@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  --background: #171521;
+  --foreground: #F7F5FA;
+  --brand-pink: #F04E83;
+  --brand-violet: #8C5CF6;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-midnight: #171521;
+  --color-surface: #211E2E;
+  --color-pink-drama: #F04E83;
+  --color-violet-drama: #8C5CF6;
+  --color-cloud: #F7F5FA;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background-color: #171521;
+  color: #F7F5FA;
+}
