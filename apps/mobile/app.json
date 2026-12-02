@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "KlipraReels",
+    "slug": "kliprareels",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#171521",
+    "android": {
+      "package": "com.kliprareels.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#171521",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      }
+    },
+    "plugins": ["expo-video"]
+  }
+}

@@ -41,7 +41,9 @@ const STORAGE_HISTORY_KEY = "kliprareels_history_v1";
 const STORAGE_USER_KEY = "kliprareels_user_v1";
 
 export default function KlipraReelsApp() {
+  useEffect(() => { const t = setTimeout(() => setIsLoading(false), 450); return () => clearTimeout(t); }, []);
   const [activeTab, setActiveTab] = useState<TabType>("home");
+  const [isLoading, setIsLoading] = useState(true);
   const [dramas, setDramas] = useState<Drama[]>(INITIAL_DRAMAS);
   const [history, setHistory] = useState<WatchHistoryItem[]>([]);
   const [user, setUser] = useState<DemoUser | null>(null);
@@ -280,7 +282,7 @@ export default function KlipraReelsApp() {
                       <button
                         key={item.dramaId}
                         onClick={() => setPlayingState({ drama, episodeIndex: Math.max(0, item.episodeNumber - 1) })}
-                        className="flex min-w-[200px] items-center gap-3 rounded-2xl border border-white/10 bg-[#211E2E] p-2.5 text-left"
+                        className="flex min-w-[200px] items-center gap-3 card-hover rounded-2xl border border-white/10 bg-[#211E2E] p-2.5 text-left"
                       >
                         <div className={`flex h-12 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${drama.posterColor}`}>
                           <Play className="h-4 w-4 fill-white text-white" />
@@ -302,11 +304,19 @@ export default function KlipraReelsApp() {
                 <span className="text-xs text-white/50">{publishedDramas.length} Judul</span>
               </div>
               <div className="grid grid-cols-2 gap-3.5">
-                {publishedDramas.map((drama) => (
+                {isLoading ? Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="overflow-hidden rounded-2xl border border-white/10 bg-[#211E2E]">
+                  <div className="skeleton-shimmer aspect-[9/13] w-full" />
+                  <div className="space-y-2 p-2.5">
+                    <div className="skeleton-shimmer h-3 w-3/4 rounded" />
+                    <div className="skeleton-shimmer h-2.5 w-full rounded" />
+                  </div>
+                </div>
+              )) : publishedDramas.map((drama) => (
                   <div
                     key={drama.id}
                     onClick={() => setSelectedDrama(drama)}
-                    className="cursor-pointer overflow-hidden rounded-2xl border border-white/10 bg-[#211E2E]"
+                    className="cursor-pointer overflow-hidden card-hover rounded-2xl border border-white/10 bg-[#211E2E]"
                   >
                     <div className={`flex aspect-[9/13] w-full flex-col justify-between bg-gradient-to-br ${drama.posterColor} p-3`}>
                       <div className="flex items-center justify-between">
@@ -342,7 +352,7 @@ export default function KlipraReelsApp() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari judul, genre, atau kata kunci..."
-                className="w-full rounded-2xl border border-white/10 bg-[#211E2E] py-2.5 pr-4 pl-10 text-sm text-white placeholder:text-white/40 focus:border-[#F04E83] focus:outline-none"
+                className="w-full card-hover rounded-2xl border border-white/10 bg-[#211E2E] py-2.5 pr-4 pl-10 text-sm text-white placeholder:text-white/40 focus:border-[#F04E83] focus:outline-none"
               />
             </div>
             <div className="space-y-3">
@@ -350,7 +360,7 @@ export default function KlipraReelsApp() {
                 <div
                   key={drama.id}
                   onClick={() => setSelectedDrama(drama)}
-                  className="flex cursor-pointer gap-3.5 rounded-2xl border border-white/10 bg-[#211E2E] p-3"
+                  className="flex cursor-pointer gap-3.5 card-hover rounded-2xl border border-white/10 bg-[#211E2E] p-3"
                 >
                   <div className={`flex aspect-[9/13] w-20 shrink-0 items-end rounded-xl bg-gradient-to-br ${drama.posterColor} p-2`}>
                     <span className="rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white">{drama.episodes.length} Ep</span>
@@ -380,7 +390,7 @@ export default function KlipraReelsApp() {
                 <div
                   key={drama.id}
                   onClick={() => setSelectedDrama(drama)}
-                  className="flex cursor-pointer items-center gap-3.5 rounded-2xl border border-white/10 bg-[#211E2E] p-3"
+                  className="flex cursor-pointer items-center gap-3.5 card-hover rounded-2xl border border-white/10 bg-[#211E2E] p-3"
                 >
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#F04E83] to-[#8C5CF6] text-sm font-black text-white">
                     #{index + 1}
@@ -411,7 +421,7 @@ export default function KlipraReelsApp() {
               <h2 className="text-base font-bold text-white">Riwayat Tontonan</h2>
             </div>
             {history.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-[#211E2E] p-6 text-center text-xs text-white/65">
+              <div className="card-hover rounded-2xl border border-white/10 bg-[#211E2E] p-6 text-center text-xs text-white/65">
                 Belum ada episode yang ditonton. Mulai tonton dari tab Home!
               </div>
             ) : (
@@ -420,7 +430,7 @@ export default function KlipraReelsApp() {
                   const drama = dramas.find((d) => d.id === item.dramaId);
                   if (!drama) return null;
                   return (
-                    <div key={item.dramaId} className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#211E2E] p-3.5">
+                    <div key={item.dramaId} className="flex items-center justify-between card-hover rounded-2xl border border-white/10 bg-[#211E2E] p-3.5">
                       <div>
                         <h3 className="text-sm font-bold text-white">{drama.title}</h3>
                         <p className="text-xs text-[#F04E83]">Episode {item.episodeNumber} • <span className="text-white/50">{item.watchedAt}</span></p>
@@ -442,7 +452,7 @@ export default function KlipraReelsApp() {
         {activeTab === "profile" && (
           <div className="space-y-5">
             {!user ? (
-              <form onSubmit={handleAuthSubmit} className="space-y-3.5 rounded-2xl border border-white/10 bg-[#211E2E] p-5">
+              <form onSubmit={handleAuthSubmit} className="space-y-3.5 card-hover rounded-2xl border border-white/10 bg-[#211E2E] p-5">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F04E83]/20 text-[#F04E83]">
                     <LogIn className="h-5 w-5" />
@@ -472,7 +482,7 @@ export default function KlipraReelsApp() {
                   placeholder="nama@email.com"
                   className="w-full rounded-xl border border-white/10 bg-[#171521] px-3 py-2 text-sm text-white"
                 />
-                <button type="submit" className="w-full rounded-xl bg-[#F04E83] py-2.5 text-xs font-bold text-white">
+                <button type="submit" className="btn-anim w-full rounded-xl bg-[#F04E83] py-2.5 text-xs font-bold text-white">
                   {authMode === "login" ? "Masuk Sekarang" : "Buat Akun"}
                 </button>
                 <button
@@ -484,7 +494,7 @@ export default function KlipraReelsApp() {
                 </button>
               </form>
             ) : (
-              <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#211E2E] p-4">
+              <div className="flex items-center justify-between card-hover rounded-2xl border border-white/10 bg-[#211E2E] p-4">
                 <div className="flex items-center gap-3">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#F04E83] to-[#8C5CF6] text-base font-extrabold text-white">
                     {user.name.slice(0, 1).toUpperCase()}
@@ -515,7 +525,7 @@ export default function KlipraReelsApp() {
               </ul>
               <button
                 onClick={toggleDemoPremium}
-                className="w-full rounded-xl bg-gradient-to-r from-[#F04E83] to-[#8C5CF6] py-2.5 text-xs font-bold text-white"
+                className="btn-anim w-full rounded-xl bg-gradient-to-r from-[#F04E83] to-[#8C5CF6] py-2.5 text-xs font-bold text-white"
               >
                 {!user
                   ? "Masuk untuk Uji Simulasi Premium"
