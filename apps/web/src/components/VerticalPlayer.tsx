@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
   Crown,
+  Film,
   ListVideo,
   Pause,
   Play,
@@ -39,23 +38,31 @@ export function VerticalPlayer({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [showEpisodeList, setShowEpisodeList] = useState(false);
+  const [videoError, setVideoError] = useState(false);
 
-  // Simulasi iklan sela episode untuk pengguna FREE
+  // Penghitung internal sesi (tersembunyi dari pengguna)
+  const [watchedCount, setWatchedCount] = useState(0);
+  const [autoNextBanner, setAutoNextBanner] = useState<string | null>(null);
+
+  // Overlay iklan sela untuk pengguna FREE
   const [showingAd, setShowingAd] = useState(false);
   const [adCountdown, setAdCountdown] = useState(5);
   const [pendingEpIndex, setPendingEpIndex] = useState<number | null>(null);
 
   const currentEpisode = drama.episodes[epIndex] ?? drama.episodes[0];
 
-  const activeSubtitle = currentEpisode?.subtitles.find(
+  const activeSubtitle = currentEpisode?.subtitles?.find(
     (cue) => currentTime >= cue.start && currentTime <= cue.end
   );
 
   useEffect(() => {
     if (!currentEpisode) return;
-    onRecordHistory(drama.id, currentEpisode.number);
     setCurrentTime(0);
-    if (!showingAd && videoRef.current) {
+    setDuration(0);
+    setVideoError(false);
+    onRecordHistory(drama.id, currentEpisode.number);
+
+    if (!showingAd && videoRef.current && currentEpisode.videoUrl) {
       videoRef.current.currentTime = 0;
       videoRef.current
         .play()
@@ -63,6 +70,12 @@ export function VerticalPlayer({
         .catch(() => setIsPlaying(false));
     }
   }, [epIndex, drama.id, showingAd]);
+
+  useEffect(() => {
+    if (!autoNextBanner) return;
+    const t = setTimeout(() => setAutoNextBanner(null), 2200);
+    return () => clearTimeout(t);
+  }, [autoNextBanner]);
 
   useEffect(() => {
     if (!showingAd) return;
@@ -77,33 +90,58 @@ export function VerticalPlayer({
   const finishAd = () => {
     setShowingAd(false);
     if (pendingEpIndex !== null) {
+      const nextEp = drama.episodes[pendingEpIndex];
       setEpIndex(pendingEpIndex);
       setPendingEpIndex(null);
+      if (nextEp) {
+        setAutoNextBanner(`Memutar Ep. ${nextEp.number}...`);
+      }
     }
   };
 
-  const switchEpisode = (targetIndex: number) => {
+  const switchEpisode = (targetIndex: number, isAutoAdvance = false) => {
     if (targetIndex < 0 || targetIndex >= drama.episodes.length) return;
     setShowEpisodeList(false);
 
-    if (!isPremium && targetIndex !== epIndex) {
-      if (videoRef.current) videoRef.current.pause();
-      setIsPlaying(false);
-      setPendingEpIndex(targetIndex);
-      setAdCountdown(5);
-      setShowingAd(true);
-      return;
+    if (targetIndex !== epIndex) {
+      const nextWatched = watchedCount + 1;
+      setWatchedCount(nextWatched);
+
+      if (!isPremium && nextWatched % 3 === 0) {
+        if (videoRef.current) videoRef.current.pause();
+        setIsPlaying(false);
+        setPendingEpIndex(targetIndex);
+        setAdCountdown(5);
+        setShowingAd(true);
+        return;
+      }
     }
 
     setEpIndex(targetIndex);
+    if (isAutoAdvance) {
+      const nextEp = drama.episodes[targetIndex];
+      if (nextEp) {
+        setAutoNextBanner(`Memutar Ep. ${nextEp.number}...`);
+      }
+    }
+  };
+
+  const handleEpisodeEnded = () => {
+    if (epIndex + 1 < drama.episodes.length) {
+      switchEpisode(epIndex + 1, true);
+    } else {
+      setIsPlaying(false);
+    }
   };
 
   const togglePlay = () => {
     const vid = videoRef.current;
-    if (!vid) return;
+    if (!vid || videoError) return;
     if (vid.paused) {
-      vid.play();
-      setIsPlaying(true);
+      vid
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setIsPlaying(false));
     } else {
       vid.pause();
       setIsPlaying(false);
@@ -121,89 +159,109 @@ export function VerticalPlayer({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95">
       {/* Bingkai Vertikal 9:16 */}
       <div className="relative flex h-full w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#171521] shadow-2xl sm:h-[92vh] sm:rounded-3xl sm:border sm:border-white/10">
-        {/* Video Stream */}
-        <video
-          ref={videoRef}
-          src={currentEpisode.videoUrl}
-          className="absolute inset-0 h-full w-full object-cover"
-          playsInline
-          muted={isMuted}
-          onClick={togglePlay}
-          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-          onEnded={() => {
-            if (epIndex + 1 < drama.episodes.length) {
-              switchEpisode(epIndex + 1);
-            } else {
+        {/* Video Stream atau Fallback Preview */}
+        {currentEpisode?.videoUrl && !videoError ? (
+          <video
+            ref={videoRef}
+            src={currentEpisode.videoUrl}
+            className="absolute inset-0 h-full w-full object-cover"
+            playsInline
+            muted={isMuted}
+            onClick={togglePlay}
+            onError={() => {
+              setVideoError(true);
               setIsPlaying(false);
-            }
-          }}
-        />
+            }}
+            onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+            onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+            onEnded={handleEpisodeEnded}
+          />
+        ) : (
+          <div
+            onClick={togglePlay}
+            className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#251E38] via-[#171521] to-[#12101A] px-6 text-center"
+          >
+            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-[#F04E83]">
+              <Film className="h-7 w-7" />
+            </div>
+            <p className="text-sm font-semibold text-white">
+              Episode {currentEpisode?.number}: {currentEpisode?.title}
+            </p>
+            <p className="mt-1 max-w-[260px] text-xs text-white/60">
+              Video belum tersedia untuk episode ini.
+            </p>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleEpisodeEnded();
+              }}
+              className="btn-anim mt-4 rounded-full bg-gradient-to-r from-[#F04E83] to-[#8C5CF6] px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-[#F04E83]/25"
+            >
+              Simulasi Selesai Episode
+            </button>
+          </div>
+        )}
 
         {/* Gradasi Atas & Bawah */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/90 via-black/50 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/95 via-black/60 to-transparent" />
 
         {/* Header Player */}
         <div className="relative z-10 flex items-center justify-between p-4">
           <button
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md active:scale-95"
-            aria-label="Tutup pemutar"
+            aria-label="Tutup Pemutar"
+            className="btn-anim flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md"
           >
             <X className="h-5 w-5" />
           </button>
 
-          <div className="flex flex-col items-center text-center">
-            <span className="max-w-[200px] truncate text-sm font-bold text-white">
-              {drama.title}
-            </span>
-            <span className="text-xs text-[#F04E83] font-semibold">
-              Episode {currentEpisode.number} / {drama.episodes.length}
-            </span>
-          </div>
+          <span className="rounded-full bg-black/50 px-3.5 py-1 text-xs font-semibold text-white/90 backdrop-blur-md">
+            Ep. {currentEpisode?.number} / {drama.episodes.length}
+          </span>
 
           <button
             onClick={toggleMute}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md active:scale-95"
             aria-label="Suara"
+            className="btn-anim flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md"
           >
-            {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+            {isMuted ? (
+              <VolumeX className="h-5 w-5 text-[#F04E83]" />
+            ) : (
+              <Volume2 className="h-5 w-5" />
+            )}
           </button>
         </div>
 
-        {/* Tombol Play Tengah saat Pause */}
-        {!isPlaying && !showingAd && (
-          <button
-            onClick={togglePlay}
-            className="relative z-10 mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F04E83]/90 text-white shadow-xl shadow-[#F04E83]/40 backdrop-blur-sm transition active:scale-95"
-          >
-            <Play className="h-8 w-8 fill-white ml-1" />
-          </button>
+        {/* Toast Notifikasi Auto-Next */}
+        {autoNextBanner && (
+          <div className="relative z-10 mx-auto -mt-2 rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md">
+            {autoNextBanner}
+          </div>
         )}
 
-        {/* Area Bawah: Subtitle + Kontrol Episode */}
-        <div className="relative z-10 flex flex-col gap-3 p-4">
+        {/* Kontrol Bawah & Subtitle */}
+        <div className="relative z-10 flex flex-col gap-3 px-4 pb-6 pt-4">
           {/* Subtitle Bahasa Indonesia */}
-          <div className="min-h-[52px] flex items-end justify-center px-2 text-center">
+          <div className="flex min-h-[52px] items-end justify-center px-2 text-center">
             {activeSubtitle && (
-              <span className="rounded-lg bg-black/75 px-3.5 py-1.5 text-sm font-medium leading-snug text-[#F7F5FA] shadow-md backdrop-blur-xs">
+              <span className="rounded-lg bg-black/75 px-3.5 py-1.5 text-sm font-medium leading-snug text-[#F7F5FA] shadow-md backdrop-blur-sm">
                 {activeSubtitle.text}
               </span>
             )}
           </div>
 
-          {/* Info Episode */}
-          <div className="flex items-center justify-between">
-            <div>
+          {/* Info Episode & Tombol Daftar Episode */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <p className="text-xs text-white/70">{drama.genre}</p>
-              <h3 className="text-sm font-semibold text-white">
-                Ep. {currentEpisode.number}: {currentEpisode.title}
+              <h3 className="truncate text-sm font-semibold text-white">
+                Ep. {currentEpisode?.number}: {currentEpisode?.title}
               </h3>
             </div>
             <button
               onClick={() => setShowEpisodeList(true)}
-              className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md active:scale-95"
+              className="btn-anim flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md"
             >
               <ListVideo className="h-4 w-4 text-[#F04E83]" />
               Episode
@@ -220,44 +278,31 @@ export function VerticalPlayer({
             />
           </div>
 
-          {/* Navigasi Sebelumnya / Play / Berikutnya */}
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <button
-              disabled={epIndex === 0}
-              onClick={() => switchEpisode(epIndex - 1)}
-              className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-white/10 py-2.5 text-xs font-semibold text-white disabled:opacity-35 active:scale-95"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Sebelumnya
-            </button>
-
+          {/* Kontrol Play/Pause Tunggal */}
+          <div className="flex items-center justify-center pt-1">
             <button
               onClick={togglePlay}
-              className="flex h-10 w-12 items-center justify-center rounded-xl bg-white/15 text-white active:scale-95"
+              aria-label={isPlaying ? "Jeda" : "Putar"}
+              className="btn-anim flex h-11 w-16 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md"
             >
-              {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            </button>
-
-            <button
-              disabled={epIndex >= drama.episodes.length - 1}
-              onClick={() => switchEpisode(epIndex + 1)}
-              className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#F04E83] py-2.5 text-xs font-semibold text-white disabled:opacity-35 active:scale-95"
-            >
-              Berikutnya
-              <ChevronRight className="h-4 w-4" />
+              {isPlaying ? (
+                <Pause className="h-5 w-5" />
+              ) : (
+                <Play className="h-5 w-5" />
+              )}
             </button>
           </div>
         </div>
 
-        {/* Overlay Iklan Sela Episode (Khusus Pengguna FREE) */}
+        {/* Overlay Iklan Sela (Khusus Pengguna FREE) */}
         {showingAd && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-between bg-[#171521]/95 p-6 text-center backdrop-blur-md">
             <div className="flex w-full items-center justify-between">
               <span className="rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80">
-                Iklan Sela Episode • Mode FREE
+                Iklan • Mode FREE
               </span>
               <span className="text-xs font-bold text-[#F04E83]">
-                Lanjut dalam {adCountdown}d
+                {adCountdown}d
               </span>
             </div>
 
@@ -270,8 +315,8 @@ export function VerticalPlayer({
               </h4>
               <p className="max-w-xs text-xs leading-relaxed text-white/75">
                 Beralih ke <strong>DramaReels Premium</strong> hanya{" "}
-                <span className="font-bold text-[#F04E83]">Rp10.000/bulan</span> untuk
-                menghilangkan iklan antar-episode.
+                <span className="font-bold text-[#F04E83]">Rp19.000/bulan</span>{" "}
+                untuk menikmati maraton drama tanpa jeda iklan.
               </p>
               <button
                 onClick={() => {
@@ -279,7 +324,7 @@ export function VerticalPlayer({
                   onClose();
                   onUpgradeClick();
                 }}
-                className="flex items-center gap-2 rounded-full bg-gradient-to-r from-[#F04E83] to-[#8C5CF6] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#F04E83]/30"
+                className="btn-anim flex items-center gap-2 rounded-full bg-gradient-to-r from-[#F04E83] to-[#8C5CF6] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#F04E83]/30"
               >
                 <Crown className="h-4 w-4" />
                 Coba Simulasi Premium
@@ -287,10 +332,13 @@ export function VerticalPlayer({
             </div>
 
             <button
+              disabled={adCountdown > 0}
               onClick={finishAd}
-              className="w-full rounded-xl border border-white/15 bg-white/5 py-2.5 text-xs font-semibold text-white/80 hover:bg-white/10"
+              className="btn-anim w-full rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-semibold text-white/90 hover:bg-white/10 disabled:opacity-50"
             >
-              {adCountdown > 0 ? `Tunggu ${adCountdown} detik...` : "Lewati Iklan Sekarang"}
+              {adCountdown > 0
+                ? `Tunggu ${adCountdown} detik...`
+                : "Lanjut Menonton"}
             </button>
           </div>
         )}
@@ -309,7 +357,7 @@ export function VerticalPlayer({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto">
+            <div className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto">
               {drama.episodes.map((ep, idx) => {
                 const active = idx === epIndex;
                 return (
