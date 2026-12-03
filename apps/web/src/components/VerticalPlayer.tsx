@@ -314,8 +314,8 @@ export function VerticalPlayer({
                 Nonton Maraton Tanpa Jeda Iklan?
               </h4>
               <p className="max-w-xs text-xs leading-relaxed text-white/75">
-                Beralih ke <strong>DramaReels Premium</strong> hanya{" "}
-                <span className="font-bold text-[#F04E83]">Rp19.000/bulan</span>{" "}
+                Beralih ke <strong>KlipraReels VIP</strong> hanya{" "}
+                <span className="font-bold text-[#F04E83]">Rp10.000/bulan</span>{" "}
                 untuk menikmati maraton drama tanpa jeda iklan.
               </p>
               <button

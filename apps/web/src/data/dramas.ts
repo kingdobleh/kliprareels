@@ -20,6 +20,10 @@ export interface Drama {
   synopsis: string;
   posterColor: string;
   isTrending?: boolean;
+  isDubbing?: boolean;
+  isMandarin?: boolean;
+  dailyViews?: number;
+  weeklyViews?: number;
   published: boolean;
   episodes: Episode[];
 }
@@ -33,6 +37,10 @@ export const INITIAL_DRAMAS: Drama[] = [
       "Menyamar sebagai kurir kopi demi menyelamatkan usaha keluarga, Arka justru bertemu kembali dengan mantan tunangannya yang kini memimpin perusahaan raksasa.",
     posterColor: "from-[#F04E83] via-[#8C5CF6] to-[#171521]",
     isTrending: true,
+    isDubbing: true,
+    isMandarin: false,
+    dailyViews: 148200,
+    weeklyViews: 892000,
     published: true,
     episodes: [
       {
