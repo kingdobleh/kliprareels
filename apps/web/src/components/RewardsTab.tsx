@@ -1,7 +1,9 @@
 "use client";
 
+import { useRewards } from "@/hooks/useRewards";
+import { fetchServerNetworkIntel, NetworkIntelInput } from "@/lib/deviceGuard";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Coins, History, Info, PlayCircle, Sparkles, Tv, Wallet, X, Lock } from "lucide-react";
+import { ArrowLeft, Check, Coins, History, Info, PlayCircle, Sparkles, Tv, Wallet, X, Lock, ShieldCheck, ShieldAlert, Copy, Users } from "lucide-react";
 
 interface RewardsTabProps {
   points: number;
@@ -89,6 +91,18 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
   const nextMilestone = MILESTONES.find((m) => !claimedIds.includes(m.id));
 
   const [watchSeconds, setWatchSeconds] = useState(0);
+
+  const { referrals, registerReferral, securityReport, config: rewardCfg } = useRewards(false);
+  const [serverNet, setServerNet] = useState<NetworkIntelInput>({});
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  useEffect(() => {
+    fetchServerNetworkIntel().then(setServerNet);
+  }, []);
+
+  const inviteCode = (securityReport?.deviceId || "KLP-GUEST").replace("KLP-", "KLIPRA-");
+  const isNetworkFlagged = Boolean(securityReport?.isSuspectedVpn || serverNet.isVpn || serverNet.isDatacenter);
+
 
   useEffect(() => {
     const syncWatch = () => {
@@ -392,6 +406,121 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
           </button>
         </div>
       </div>
+
+      
+        {/* Kartu Misi Undang Teman Anti-Tuyul & Anti-VPN */}
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-[#211E2E] p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <Users className="h-4 w-4 text-[#F04E83]" />
+                <h2 className="text-sm font-extrabold text-white">Undang Teman</h2>
+              </div>
+              <p className="mt-0.5 text-[11px] text-white/60">
+                Bonus hingga <span className="font-bold text-amber-300">{rewardCfg.referral.totalRewardCoins.toLocaleString("id-ID")} Koin</span> per teman valid (3 tahap)
+              </p>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                isNetworkFlagged
+                  ? "border-rose-400/30 bg-rose-500/15 text-rose-300"
+                  : "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+              }`}
+            >
+              {isNetworkFlagged ? <ShieldAlert className="h-3 w-3" /> : <ShieldCheck className="h-3 w-3" />}
+              {isNetworkFlagged ? "VPN/Proxy Terdeteksi" : "Perangkat Aman"}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#171521] px-3 py-2.5">
+            <div>
+              <p className="text-[10px] text-white/45">Kode Undangan Kamu</p>
+              <p className="font-mono text-xs font-extrabold tracking-wider text-amber-300">{inviteCode}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(`Nonton drama pendek dibayar di KlipraReels! Pakai kodeku: ${inviteCode}`);
+                setCopiedCode(true);
+                setTimeout(() => setCopiedCode(false), 2000);
+              }}
+              className="btn-anim flex items-center gap-1.5 rounded-xl bg-[#F04E83] px-3 py-1.5 text-xs font-bold text-white transition-all duration-200 active:scale-95"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              {copiedCode ? "Tersalin!" : "Salin"}
+            </button>
+          </div>
+
+          {/* Uji Coba Filter Anti-Tuyul / Anti-VPN */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const randomId = `KLP-FRIEND-${Math.floor(1000 + Math.random() * 9000)}`;
+                const rec = registerReferral(`Teman #${referrals.length + 1}`, randomId, {
+                  ipCountryCode: "ID",
+                  isVpn: false,
+                  isDatacenter: false,
+                });
+                if (rec.status === "valid" && rec.earnedCoins > 0) {
+                  finishClaim(rec.earnedCoins, "Bonus Undang Teman (Tahap 1)");
+                }
+              }}
+              className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 py-2 text-[11px] font-bold text-emerald-300 transition-all hover:bg-emerald-500/20 active:scale-95"
+            >
+              + Simulasi Teman Valid
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const myId = securityReport?.deviceId || "KLP-SAME";
+                registerReferral(`Akun Tuyul/VPN #${referrals.length + 1}`, myId, {
+                  ipCountryCode: "SG",
+                  isVpn: true,
+                  isDatacenter: true,
+                });
+              }}
+              className="rounded-xl border border-rose-400/25 bg-rose-500/10 py-2 text-[11px] font-bold text-rose-300 transition-all hover:bg-rose-500/20 active:scale-95"
+            >
+              + Uji Tuyul / VPN
+            </button>
+          </div>
+
+          {/* Daftar Riwayat Referral Valid vs Invalid */}
+          {referrals.length > 0 && (
+            <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">
+                Riwayat Undangan ({referrals.length})
+              </p>
+              <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
+                {referrals.map((ref) => (
+                  <div
+                    key={ref.id}
+                    className="flex items-center justify-between rounded-xl border border-white/5 bg-[#171521]/90 px-3 py-2"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <p className="truncate text-xs font-bold text-white">{ref.inviteeName}</p>
+                      <p className="truncate text-[10px] text-white/50">
+                        {ref.status === "valid"
+                          ? `+${ref.earnedCoins} Koin cair (Tahap 1/3)`
+                          : ref.invalidReason || "Terdeteksi pelanggaran perangkat/VPN"}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                        ref.status === "valid"
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : "bg-rose-500/15 text-rose-300"
+                      }`}
+                    >
+                      {ref.status === "valid" ? "Valid" : "Invalid"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
       {popup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-5">
