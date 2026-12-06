@@ -136,7 +136,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
     const canWithdraw = points >= activeTier.coins && streak >= 7 && walletNumber.trim().length >= 9;
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 pb-8">
         <div className="flex items-center justify-between">
           <button onClick={() => setView("main")} className="rounded-full bg-white/10 p-2 text-white">
             <ArrowLeft className="h-4 w-4" />
@@ -147,9 +147,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-[#211E2E] p-4">
-          <p className="flex items-center gap-1 text-xs text-white/60">
-            Estimasi Saldo <Info onClick={() => setShowTerms(true)} className="h-3.5 w-3.5 cursor-pointer text-amber-300" />
-          </p>
+          <button type="button" onClick={() => setShowTerms(true)} className="flex items-center gap-1.5 py-1 text-xs text-white/70 active:opacity-70">Estimasi Saldo <Info className="h-4 w-4 text-amber-300" /></button>
           <p className="mt-1 text-2xl font-extrabold text-white">
             Rp {rupiah.toLocaleString("id-ID")} <span className="text-xs font-semibold text-amber-300">= {points.toLocaleString("id-ID")} Koin</span>
           </p>
@@ -211,7 +209,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
           Harap baca <button onClick={() => setShowTerms(true)} className="font-bold text-amber-300 underline">Syarat &amp; Ketentuan</button> sebelum mengajukan penarikan.
         </p>
         {showTerms && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center">
+        <div className="fixed inset-0 z-[999] flex items-end justify-center bg-black/80 sm:items-center">
           <div className="w-full max-w-md rounded-t-3xl border border-white/15 bg-[#1E1B2B] p-5 sm:rounded-3xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-white">Syarat &amp; Ketentuan Reward</h3>
@@ -360,7 +358,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
       )}
 
       {showTerms && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center">
+        <div className="fixed inset-0 z-[999] flex items-end justify-center bg-black/80 sm:items-center">
           <div className="w-full max-w-md rounded-t-3xl border border-white/15 bg-[#1E1B2B] p-5 sm:rounded-3xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-white">Syarat &amp; Ketentuan Reward</h3>
