@@ -34,6 +34,28 @@ const WITHDRAW_TIERS = [
 ];
 
 export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily, onAddPoints, onGoWatch }: RewardsTabProps) {
+
+  const [saldoRupiah, setSaldoRupiah] = useState(0);
+
+  useEffect(() => {
+    const todayKey = new Date().toLocaleDateString("en-CA");
+    const savedRp = Number(localStorage.getItem("klipra_rp_balance") || "0");
+    const savedCoins = Number(localStorage.getItem("klipra_coins") || "0");
+    const lastDate = localStorage.getItem("klipra_last_coin_date");
+
+    if (lastDate && lastDate !== todayKey && savedCoins > 0) {
+      const convertedRp = Math.floor(savedCoins / 10);
+      const nextRp = savedRp + convertedRp;
+      setSaldoRupiah(nextRp);
+      
+      localStorage.setItem("klipra_rp_balance", String(nextRp));
+      localStorage.setItem("klipra_coins", "0");
+    } else {
+      setSaldoRupiah(savedRp);
+    }
+    localStorage.setItem("klipra_last_coin_date", todayKey);
+  }, []);
+
   const [view, setView] = useState<"main" | "withdraw" | "history">("main");
   const [wallet, setWallet] = useState<"OVO" | "GoPay">("OVO");
   const [walletNumber, setWalletNumber] = useState("");
@@ -62,7 +84,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
     } catch {}
   }, []);
 
-  const rupiah = Math.floor(points / 10);
+  const rupiah = saldoRupiah;
   const nextMilestone = MILESTONES.find((m) => !claimedIds.includes(m.id));
   const dailyBase = streak === 7 ? 3000 : 200 + streak * 50;
   const dailyAd = dailyBase * 2;
@@ -331,12 +353,12 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
             <button onClick={() => !adPlaying && setPopup(null)} className="absolute top-3.5 right-3.5 rounded-full bg-white/10 p-1.5 text-white/70">
               <X className="h-4 w-4" />
             </button>
-            <p className="text-sm font-extrabold text-white">Gandakan Hadiahmu (Opsional)</p>
+            <p className="text-sm font-extrabold text-white">Gandakan Hadiahmu</p>
             <div className="mx-auto my-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
               <Coins className="h-8 w-8" />
             </div>
             <p className="text-3xl font-extrabold text-amber-300">{popup.ad.toLocaleString("id-ID")} Koin</p>
-            <p className="mt-1 text-[11px] text-white/60">Setara Rp {Math.floor(popup.ad / 10).toLocaleString("id-ID")}</p>
+            <p className="mt-1 text-[11px] text-white/60">Setara Rp {saldoRupiah.toLocaleString("id-ID")}</p>
 
             <button
               disabled={adPlaying}
