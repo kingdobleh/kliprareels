@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { REWARDS_CONFIG } from "@/lib/rewardsConfig";
+import { getReferralRewardIdr, REWARDS_CONFIG } from "@/lib/rewardsConfig";
 import {
   DeviceSecurityReport,
   inspectDeviceAndVpn,
@@ -16,7 +16,7 @@ export interface ReferralRecord {
   inviteeDeviceId: string;
   status: ReferralValidationStatus;
   invalidReason?: string;
-  earnedCoins: number;
+  earnedIdr: number;
   createdAt: string;
 }
 
@@ -25,6 +25,7 @@ export function useRewards(isWatchingDrama: boolean) {
   const [watchSeconds, setWatchSeconds] = useState<number>(0);
   const [securityReport, setSecurityReport] = useState<DeviceSecurityReport | null>(null);
   const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
+  const [referralVaultIdr, setReferralVaultIdr] = useState<number>(0);
 
   useEffect(() => {
     const report = inspectDeviceAndVpn();
@@ -57,11 +58,13 @@ export function useRewards(isWatchingDrama: boolean) {
     }
 
     try {
-      const rawRefs = localStorage.getItem("klipra_referrals_v1");
+      const rawRefs = localStorage.getItem("klipra_referrals_v2");
       if (rawRefs) setReferrals(JSON.parse(rawRefs));
     } catch {
       setReferrals([]);
     }
+
+    setReferralVaultIdr(Number(localStorage.getItem("klipra_ref_vault_idr") || "0"));
   }, []);
 
   useEffect(() => {
@@ -92,10 +95,8 @@ export function useRewards(isWatchingDrama: boolean) {
         network,
       });
 
-      const stage1Coins =
-        check.status === "valid"
-          ? Math.round((REWARDS_CONFIG.referral.totalRewardCoins * REWARDS_CONFIG.referral.stages[0].sharePercent) / 100)
-          : 0;
+      const validCountBefore = referrals.filter((r) => r.status === "valid").length;
+      const earnedIdr = check.status === "valid" ? getReferralRewardIdr(validCountBefore) : 0;
 
       const record: ReferralRecord = {
         id: `REF-${Date.now()}`,
@@ -103,20 +104,44 @@ export function useRewards(isWatchingDrama: boolean) {
         inviteeDeviceId,
         status: check.status,
         invalidReason: check.reason,
-        earnedCoins: stage1Coins,
+        earnedIdr,
         createdAt: new Date().toISOString(),
       };
 
       setReferrals((prev) => {
         const next = [record, ...prev];
-        localStorage.setItem("klipra_referrals_v1", JSON.stringify(next));
+        localStorage.setItem("klipra_referrals_v2", JSON.stringify(next));
         return next;
       });
+
+      if (earnedIdr > 0) {
+        setReferralVaultIdr((prev) => {
+          const nextVault = prev + earnedIdr;
+          localStorage.setItem("klipra_ref_vault_idr", String(nextVault));
+          return nextVault;
+        });
+      }
 
       return record;
     },
     [referrals, securityReport]
   );
+
+  const claimReferralVaultToMainRp = useCallback((): number => {
+    const target = REWARDS_CONFIG.referral.vaultTargetIdr;
+    if (referralVaultIdr < target) return 0;
+
+    const claimedAmount = referralVaultIdr;
+    const currentMainRp = Number(localStorage.getItem("klipra_rp_balance") || "0");
+    const updatedMainRp = currentMainRp + claimedAmount;
+
+    localStorage.setItem("klipra_rp_balance", String(updatedMainRp));
+    localStorage.setItem("klipra_ref_vault_idr", "0");
+    setSaldoRupiah(updatedMainRp);
+    setReferralVaultIdr(0);
+
+    return claimedAmount;
+  }, [referralVaultIdr]);
 
   return {
     config: REWARDS_CONFIG,
@@ -124,6 +149,8 @@ export function useRewards(isWatchingDrama: boolean) {
     watchSeconds,
     securityReport,
     referrals,
+    referralVaultIdr,
     registerReferral,
+    claimReferralVaultToMainRp,
   };
 }

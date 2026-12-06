@@ -92,7 +92,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
 
   const [watchSeconds, setWatchSeconds] = useState(0);
 
-  const { referrals, registerReferral, securityReport, config: rewardCfg } = useRewards(false);
+  const { referrals, referralVaultIdr, registerReferral, claimReferralVaultToMainRp, securityReport, config: rewardCfg } = useRewards(false);
   const [serverNet, setServerNet] = useState<NetworkIntelInput>({});
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -409,7 +409,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
 
       
         {/* Kartu Misi Undang Teman Anti-Tuyul & Anti-VPN */}
-        <div className="space-y-3 rounded-2xl border border-white/10 bg-[#211E2E] p-4">
+        <div className="space-y-3.5 rounded-2xl border border-white/10 bg-[#211E2E] p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-1.5">
@@ -417,20 +417,71 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
                 <h2 className="text-sm font-extrabold text-white">Undang Teman</h2>
               </div>
               <p className="mt-0.5 text-[11px] text-white/60">
-                Bonus hingga <span className="font-bold text-amber-300">{rewardCfg.referral.totalRewardCoins.toLocaleString("id-ID")} Koin</span> per teman valid (3 tahap)
+                Teman pertama <span className="font-bold text-amber-300">Rp 5.000</span> • Kumpulkan hingga{" "}
+                <span className="font-bold text-emerald-300">Rp {rewardCfg.referral.vaultTargetIdr.toLocaleString("id-ID")}</span> untuk klaim
               </p>
             </div>
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                 isNetworkFlagged
                   ? "border-rose-400/30 bg-rose-500/15 text-rose-300"
                   : "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
               }`}
             >
               {isNetworkFlagged ? <ShieldAlert className="h-3 w-3" /> : <ShieldCheck className="h-3 w-3" />}
-              {isNetworkFlagged ? "VPN/Proxy Terdeteksi" : "Perangkat Aman"}
+              {isNetworkFlagged ? "VPN/Proxy" : "Aman"}
             </span>
           </div>
+
+          {/* Brankas Progresif Menuju Rp 50.000 */}
+          {(() => {
+            const target = rewardCfg.referral.vaultTargetIdr;
+            const pct = Math.min(100, Math.round((referralVaultIdr / target) * 100));
+            const canOpenClaim = referralVaultIdr >= target;
+            const validCount = referrals.filter((x) => x.status === "valid").length;
+            const invalidCount = referrals.filter((x) => x.status === "invalid").length;
+            const remainRp = Math.max(0, target - referralVaultIdr);
+
+            return (
+              <div className="space-y-2.5 rounded-xl border border-amber-400/20 bg-[#171521] p-3">
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Brankas Referral</p>
+                    <p className="text-lg font-extrabold text-amber-300">
+                      Rp {referralVaultIdr.toLocaleString("id-ID")}{" "}
+                      <span className="text-xs font-semibold text-white/40">/ Rp {target.toLocaleString("id-ID")}</span>
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-bold text-white/70">
+                    {validCount} Valid • {invalidCount} Gugur
+                  </span>
+                </div>
+
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#F04E83] via-amber-400 to-emerald-400 transition-all duration-500 ease-out"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!canOpenClaim}
+                  onClick={() => {
+                    const claimed = claimReferralVaultToMainRp();
+                    if (claimed > 0) {
+                      setSaldoRupiah((prev) => prev + claimed);
+                    }
+                  }}
+                  className="btn-anim w-full rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 py-2.5 text-xs font-extrabold text-[#171521] shadow-lg shadow-emerald-500/20 transition-all duration-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:from-white/10 disabled:to-white/10 disabled:text-white/40 disabled:shadow-none"
+                >
+                  {canOpenClaim
+                    ? `Klaim Rp ${referralVaultIdr.toLocaleString("id-ID")} ke Saldo Rp!`
+                    : `Kurang Rp ${remainRp.toLocaleString("id-ID")} lagi untuk buka klaim`}
+                </button>
+              </div>
+            );
+          })()}
 
           <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#171521] px-3 py-2.5">
             <div>
@@ -457,14 +508,11 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
               type="button"
               onClick={() => {
                 const randomId = `KLP-FRIEND-${Math.floor(1000 + Math.random() * 9000)}`;
-                const rec = registerReferral(`Teman #${referrals.length + 1}`, randomId, {
+                registerReferral(`Teman #${referrals.length + 1}`, randomId, {
                   ipCountryCode: "ID",
                   isVpn: false,
                   isDatacenter: false,
                 });
-                if (rec.status === "valid" && rec.earnedCoins > 0) {
-                  finishClaim(rec.earnedCoins, "Bonus Undang Teman (Tahap 1)");
-                }
               }}
               className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 py-2 text-[11px] font-bold text-emerald-300 transition-all hover:bg-emerald-500/20 active:scale-95"
             >
@@ -502,8 +550,8 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
                       <p className="truncate text-xs font-bold text-white">{ref.inviteeName}</p>
                       <p className="truncate text-[10px] text-white/50">
                         {ref.status === "valid"
-                          ? `+${ref.earnedCoins} Koin cair (Tahap 1/3)`
-                          : ref.invalidReason || "Terdeteksi pelanggaran perangkat/VPN"}
+                          ? `+Rp ${ref.earnedIdr.toLocaleString("id-ID")} masuk Brankas Referral`
+                          : `Gugur (Rp 0) • ${ref.invalidReason || "Terdeteksi pelanggaran perangkat/VPN"}`}
                       </p>
                     </div>
                     <span
@@ -513,7 +561,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
                           : "bg-rose-500/15 text-rose-300"
                       }`}
                     >
-                      {ref.status === "valid" ? "Valid" : "Invalid"}
+                      {ref.status === "valid" ? "Valid" : "Gugur"}
                     </span>
                   </div>
                 ))}

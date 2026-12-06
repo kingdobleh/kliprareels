@@ -19,13 +19,22 @@ export const REWARDS_CONFIG = {
     { id: "m5", minutes: 60, label: "60 mnt", baseCoins: 250, adBonusCoins: 250 },
   ] as WatchMilestoneConfig[],
   referral: {
-    totalRewardCoins: 2000,
-    stages: [
-      { step: 1, label: "Daftar & Verifikasi Perangkat", sharePercent: 20, minWatchMinutes: 0 },
-      { step: 2, label: "Nonton Drama 15 Menit", sharePercent: 30, minWatchMinutes: 15 },
-      { step: 3, label: "Aktif Check-in 3 Hari", sharePercent: 50, minWatchMinutes: 30 },
+    vaultTargetIdr: 50000, // Wajib penuh Rp 50.000 sebelum bisa diklaim ke Saldo Rp
+    // Kurva progresif: 12 teman valid = genap Rp 50.000 (teman ke-1 besar Rp 5.000, makin ke belakang makin menantang)
+    progressiveTierIdr: [
+      5000, 4800, 4600, 4400, 4200, 4000,
+      4000, 3800, 3800, 3800, 3800, 3800,
     ],
+    fallbackTierIdr: 3500,
     maxReferralsPerIpPerDay: 2,
     allowedCountryCodes: ["ID"],
   },
 } as const;
+
+export function getReferralRewardIdr(validIndexZeroBased: number): number {
+  const tiers = REWARDS_CONFIG.referral.progressiveTierIdr;
+  if (validIndexZeroBased < tiers.length) {
+    return tiers[validIndexZeroBased];
+  }
+  return REWARDS_CONFIG.referral.fallbackTierIdr;
+}
