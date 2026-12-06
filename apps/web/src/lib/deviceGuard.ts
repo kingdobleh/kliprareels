@@ -134,3 +134,19 @@ export function validateReferralAttempt(params: {
 
   return { status: "valid" };
 }
+
+export async function fetchServerNetworkIntel(): Promise<NetworkIntelInput> {
+  try {
+    const res = await fetch("/api/security/check", { cache: "no-store" });
+    if (!res.ok) return {};
+    const data = await res.json();
+    return {
+      ipCountryCode: data.ipCountryCode,
+      isVpn: Boolean(data.isVpn),
+      isProxy: Boolean(data.isProxy),
+      isDatacenter: Boolean(data.isDatacenter),
+    };
+  } catch {
+    return {};
+  }
+}
