@@ -210,6 +210,23 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
         <p className="text-center text-[11px] text-white/55">
           Harap baca <button onClick={() => setShowTerms(true)} className="font-bold text-amber-300 underline">Syarat &amp; Ketentuan</button> sebelum mengajukan penarikan.
         </p>
+        {showTerms && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center">
+          <div className="w-full max-w-md rounded-t-3xl border border-white/15 bg-[#1E1B2B] p-5 sm:rounded-3xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-white">Syarat &amp; Ketentuan Reward</h3>
+              <button onClick={() => setShowTerms(false)} className="rounded-full bg-white/10 p-1.5 text-white/75">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs leading-relaxed text-white/75">
+              <li>Kurs tetap: <strong>10 Koin = Rp 1</strong>, otomatis dikonversi ke estimasi saldo Rupiah.</li>
+              <li>Penarikan mengikuti tingkatan nominal (Rp 15.000, Rp 30.000, Rp 80.000) dengan syarat wajib masuk <strong>7 hari berturut-turut</strong>.</li>
+              <li>Dana dikirim ke akun <strong>OVO</strong> atau <strong>GoPay</strong> yang ditautkan setelah verifikasi dalam <strong>3 hingga 5 hari kerja</strong>.</li>
+            </ol>
+          </div>
+        </div>
+      )}
       </div>
     );
   }
