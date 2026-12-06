@@ -1,57 +1,298 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { ArrowLeft, Check, Coins, History, Info, PlayCircle, Sparkles, Tv, Wallet, X } from "lucide-react";
+
 interface RewardsTabProps {
   points: number;
   checkedInToday: boolean;
   watchedCount: number;
   onClaimDaily: () => void;
+  onAddPoints?: (amount: number) => void;
   onGoWatch: () => void;
 }
 
-export function RewardsTab({
-  points,
-  checkedInToday,
-  watchedCount,
-  onClaimDaily,
-  onGoWatch,
-}: RewardsTabProps) {
+interface RewardLog {
+  id: string;
+  label: string;
+  amount: string;
+  time: string;
+}
+
+const MILESTONES = [
+  { id: 1, label: "5 mnt", base: 50, ad: 250 },
+  { id: 2, label: "15 mnt", base: 80, ad: 400 },
+  { id: 3, label: "30 mnt", base: 120, ad: 600 },
+  { id: 4, label: "45 mnt", base: 180, ad: 900 },
+  { id: 5, label: "60 mnt", base: 250, ad: 1250 },
+];
+
+const WITHDRAW_TIERS = [
+  { rp: 15000, coins: 150000, slots: 8 },
+  { rp: 30000, coins: 300000, slots: 5 },
+  { rp: 80000, coins: 800000, slots: 2 },
+];
+
+export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily, onAddPoints, onGoWatch }: RewardsTabProps) {
+  const [view, setView] = useState<"main" | "withdraw" | "history">("main");
+  const [wallet, setWallet] = useState<"OVO" | "GoPay">("OVO");
+  const [walletNumber, setWalletNumber] = useState("");
+  const [selectedTier, setSelectedTier] = useState<number>(15000);
+  const [streak, setStreak] = useState<number>(1);
+  const [claimedIds, setClaimedIds] = useState<number[]>([]);
+  const [logs, setLogs] = useState<RewardLog[]>([]);
+  const [popup, setPopup] = useState<{ title: string; base: number; ad: number; milestoneId?: number; isDaily?: boolean } | null>(null);
+  const [adPlaying, setAdPlaying] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
+
+  useEffect(() => {
+    try {
+      const s = Number(localStorage.getItem("klipra_streak") || "1");
+      const lastDate = localStorage.getItem("klipra_last_checkin");
+      const today = new Date().toDateString();
+      const yesterday = new Date(Date.now() - 86400000).toDateString();
+      if (lastDate && lastDate !== today && lastDate !== yesterday) {
+        setStreak(1);
+        localStorage.setItem("klipra_streak", "1");
+      } else {
+        setStreak(Math.min(7, Math.max(1, s)));
+      }
+      const savedLogs = localStorage.getItem("klipra_reward_logs");
+      if (savedLogs) setLogs(JSON.parse(savedLogs));
+    } catch {}
+  }, []);
+
+  const rupiah = Math.floor(points / 10);
+  const nextMilestone = MILESTONES.find((m) => !claimedIds.includes(m.id));
+  const dailyBase = streak === 7 ? 3000 : 200 + streak * 50;
+  const dailyAd = dailyBase * 2;
+
+  const pushLog = (label: string, amount: string) => {
+    const entry: RewardLog = {
+      id: String(Date.now()),
+      label,
+      amount,
+      time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+    };
+    const next = [entry, ...logs].slice(0, 20);
+    setLogs(next);
+    localStorage.setItem("klipra_reward_logs", JSON.stringify(next));
+  };
+
+  const finishClaim = (earned: number, sourceLabel: string) => {
+    if (!popup) return;
+    onAddPoints?.(earned);
+    pushLog(sourceLabel, `+${earned.toLocaleString("id-ID")} Koin`);
+    if (popup.milestoneId) setClaimedIds((prev) => [...prev, popup.milestoneId!]);
+    if (popup.isDaily) {
+      onClaimDaily();
+      const nextStreak = streak >= 7 ? 7 : streak + 1;
+      setStreak(nextStreak);
+      localStorage.setItem("klipra_streak", String(nextStreak));
+      localStorage.setItem("klipra_last_checkin", new Date().toDateString());
+    }
+    setPopup(null);
+  };
+
+  const triggerAdClaim = () => {
+    if (!popup || adPlaying) return;
+    setAdPlaying(true);
+    setTimeout(() => {
+      setAdPlaying(false);
+      finishClaim(popup.ad, `${popup.title} (Bonus Iklan)`);
+    }, 1800);
+  };
+
+  if (view === "history") {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <button onClick={() => setView("main")} className="rounded-full bg-white/10 p-2 text-white">
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <h2 className="text-sm font-extrabold text-white">Riwayat Reward</h2>
+        </div>
+        {logs.length === 0 ? (
+          <p className="rounded-2xl border border-white/10 bg-[#211E2E] p-6 text-center text-xs text-white/55">Belum ada catatan koin masuk.</p>
+        ) : (
+          <div className="space-y-2">
+            {logs.map((item) => (
+              <div key={item.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#211E2E] p-3">
+                <div>
+                  <p className="text-xs font-bold text-white">{item.label}</p>
+                  <p className="text-[10px] text-white/50">{item.time}</p>
+                </div>
+                <span className="text-xs font-extrabold text-amber-300">{item.amount}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (view === "withdraw") {
+    const activeTier = WITHDRAW_TIERS.find((t) => t.rp === selectedTier) || WITHDRAW_TIERS[0];
+    const canWithdraw = points >= activeTier.coins && streak >= 7 && walletNumber.trim().length >= 9;
+
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <button onClick={() => setView("main")} className="rounded-full bg-white/10 p-2 text-white">
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <button onClick={() => setView("history")} className="flex items-center gap-1 text-xs font-bold text-amber-300">
+            <History className="h-3.5 w-3.5" /> Riwayat reward
+          </button>
+        </div>
+
+        <div className="rounded-2xl border border-white/10 bg-[#211E2E] p-4">
+          <p className="flex items-center gap-1 text-xs text-white/60">
+            Estimasi Saldo <Info onClick={() => setShowTerms(true)} className="h-3.5 w-3.5 cursor-pointer text-amber-300" />
+          </p>
+          <p className="mt-1 text-2xl font-extrabold text-white">
+            Rp {rupiah.toLocaleString("id-ID")} <span className="text-xs font-semibold text-amber-300">= {points.toLocaleString("id-ID")} Koin</span>
+          </p>
+        </div>
+
+        <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#211E2E] p-4">
+          <h3 className="text-xs font-extrabold uppercase text-white/75">Pilih Tingkatan Penarikan</h3>
+          {WITHDRAW_TIERS.map((tier) => (
+            <div
+              key={tier.rp}
+              onClick={() => setSelectedTier(tier.rp)}
+              className={`cursor-pointer rounded-xl border p-3.5 transition ${
+                selectedTier === tier.rp ? "border-amber-400 bg-amber-400/15" : "border-white/10 bg-[#171521]"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-base font-extrabold text-white">Rp {tier.rp.toLocaleString("id-ID")}</span>
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                  Sisa {tier.slots} slot hari ini
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-white/60">
+                Masuk selama 7 hari berturut-turut ({streak}/7) • Butuh {tier.coins.toLocaleString("id-ID")} Koin
+              </p>
+            </div>
+          ))}
+
+          <div className="pt-2">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="text-white/65">Metode Penarikan:</span>
+              <button onClick={() => setWallet(wallet === "OVO" ? "GoPay" : "OVO")} className="rounded-full bg-white/10 px-3 py-1 font-bold text-amber-300">
+                {wallet} &gt;
+              </button>
+            </div>
+            <input
+              type="tel"
+              value={walletNumber}
+              onChange={(e) => setWalletNumber(e.target.value)}
+              placeholder={`Nomor HP ${wallet} (contoh: 0812...)`}
+              className="w-full rounded-xl border border-white/10 bg-[#171521] px-3 py-2.5 text-xs text-white"
+            />
+          </div>
+
+          <button
+            disabled={!canWithdraw}
+            onClick={() => {
+              onAddPoints?.(-activeTier.coins);
+              pushLog(`Penarikan ${wallet}`, `-Rp ${activeTier.rp.toLocaleString("id-ID")} (Diproses)`);
+              alert(`Pengajuan penarikan Rp ${activeTier.rp.toLocaleString("id-ID")} ke ${wallet} (${walletNumber}) berhasil! Estimasi verifikasi 3–5 hari kerja.`);
+              setView("main");
+            }}
+            className="btn-anim mt-2 w-full rounded-full bg-amber-400 py-3 text-xs font-extrabold text-[#171521] disabled:bg-white/10 disabled:text-white/40"
+          >
+            Ambil reward saya
+          </button>
+        </div>
+
+        <p className="text-center text-[11px] text-white/55">
+          Harap baca <button onClick={() => setShowTerms(true)} className="font-bold text-amber-300 underline">Syarat &amp; Ketentuan</button> sebelum mengajukan penarikan.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-[#2B2238] via-[#211E2E] to-[#171521] p-5 shadow-xl">
+      <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-[#2B2238] via-[#211E2E] to-[#171521] p-5 shadow-xl">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-white/70">Saldo Poin KlipraReels</span>
-          <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
-            100 Poin = Rp1.000
-          </span>
+          <button onClick={() => setView("withdraw")} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white">
+            <Wallet className="h-3.5 w-3.5 text-amber-300" /> Tarik &gt; <span className="text-amber-300">{wallet}</span>
+          </button>
+          <button onClick={() => setView("history")} className="flex items-center gap-1 text-xs font-bold text-amber-300">
+            <Coins className="h-3.5 w-3.5" /> Riwayat &gt;
+          </button>
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
-          <span className="text-3xl font-extrabold text-amber-300">
-            {points.toLocaleString("id-ID")}
-          </span>
-          <span className="text-xs font-semibold text-white/60">
-            Poin (≈ Rp{(points * 10).toLocaleString("id-ID")})
-          </span>
+
+        <div className="mt-3 flex items-baseline justify-between">
+          <div>
+            <p className="text-2xl font-extrabold text-white">Rp {rupiah.toLocaleString("id-ID")}</p>
+            <button onClick={() => setShowTerms(true)} className="mt-0.5 flex items-center gap-1 text-[11px] text-white/60">
+              Koin otomatis jadi Rp <Info className="h-3 w-3 text-amber-300" />
+            </button>
+          </div>
+          <div className="text-right">
+            <p className="text-2xl font-extrabold text-amber-300">{points.toLocaleString("id-ID")}</p>
+            <p className="mt-0.5 text-[11px] text-white/55">Total Koin</p>
+          </div>
         </div>
+
+        <button onClick={() => setView("withdraw")} className="btn-anim mt-4 w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 py-2.5 text-xs font-extrabold text-[#171521]">
+          Tarik Saldo (Min. Rp 15.000)
+        </button>
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-white/10 bg-[#211E2E] p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-extrabold text-white">Bonus Nonton Harian</h2>
+            <p className="text-[11px] text-amber-300">Selesai {claimedIds.length}/{MILESTONES.length} tahap</p>
+          </div>
+          <Sparkles className="h-5 w-5 text-amber-300" />
+        </div>
+
+        <div className="grid grid-cols-5 gap-1.5">
+          {MILESTONES.map((item) => {
+            const done = claimedIds.includes(item.id);
+            const active = nextMilestone?.id === item.id;
+            return (
+              <div
+                key={item.id}
+                onClick={() => !done && setPopup({ title: `Bonus Nonton ${item.label}`, base: item.base, ad: item.ad, milestoneId: item.id })}
+                className={`flex cursor-pointer flex-col items-center rounded-xl border p-2 text-center ${
+                  done ? "border-emerald-400/30 bg-emerald-400/10 opacity-70" : active ? "border-amber-400 bg-amber-400/15" : "border-white/10 bg-[#171521]"
+                }`}
+              >
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400/20 text-amber-300">
+                  {done ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Coins className="h-3.5 w-3.5" />}
+                </div>
+                <span className="mt-1 text-xs font-extrabold text-white">{item.base}</span>
+                <span className="text-[9px] text-white/55">{item.label}</span>
+              </div>
+            );
+          })}
+        </div>
+
         <button
-          onClick={() =>
-            alert("Penukaran poin ke DANA/GoPay/OVO aktif setelah mencapai 5.000 Poin (Rp50.000).")
-          }
-          className="btn-anim mt-4 w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 py-2.5 text-xs font-extrabold text-[#171521]"
+          disabled={!nextMilestone}
+          onClick={() => nextMilestone && setPopup({ title: `Bonus Nonton ${nextMilestone.label}`, base: nextMilestone.base, ad: nextMilestone.ad, milestoneId: nextMilestone.id })}
+          className="btn-anim w-full rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-[#171521] disabled:bg-white/10 disabled:text-white/40"
         >
-          Tukar Poin Jadi Saldo Tunai
+          {nextMilestone ? `Klaim (${nextMilestone.base} Koin)` : "Semua Bonus Nonton Diklaim"}
         </button>
       </div>
 
       <div className="space-y-2.5">
-        <h2 className="text-sm font-extrabold text-white">Misi Harian Kumpulkan Poin</h2>
         <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#211E2E] p-3.5">
           <div>
-            <p className="text-xs font-bold text-white">Check-in Masuk Harian</p>
-            <p className="text-[11px] text-amber-300">+100 Poin</p>
+            <p className="text-xs font-bold text-white">Check-in Harian ({streak}/7 Hari)</p>
+            <p className="text-[11px] text-amber-300">+{dailyBase.toLocaleString("id-ID")} Koin {streak === 7 && "• Bonus Hari ke-7!"}</p>
           </div>
           <button
             disabled={checkedInToday}
-            onClick={onClaimDaily}
+            onClick={() => setPopup({ title: `Check-in Hari ke-${streak}`, base: dailyBase, ad: dailyAd, isDaily: true })}
             className="rounded-xl bg-[#F04E83] px-3.5 py-2 text-xs font-bold text-white disabled:bg-white/10 disabled:text-white/45"
           >
             {checkedInToday ? "Sudah Klaim" : "Klaim"}
@@ -60,19 +301,64 @@ export function RewardsTab({
 
         <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#211E2E] p-3.5">
           <div>
-            <p className="text-xs font-bold text-white">Tonton 3 Episode Drama</p>
-            <p className="text-[11px] text-amber-300">
-              +150 Poin ({Math.min(watchedCount, 3)}/3 selesai)
-            </p>
+            <p className="text-xs font-bold text-white">Tonton Drama Pendek</p>
+            <p className="text-[11px] text-white/60">{watchedCount} judul sudah ditonton</p>
           </div>
-          <button
-            onClick={onGoWatch}
-            className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white"
-          >
+          <button onClick={onGoWatch} className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white">
             Tonton
           </button>
         </div>
       </div>
+
+      {popup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-5">
+          <div className="relative w-full max-w-xs rounded-3xl border border-amber-400/40 bg-gradient-to-b from-[#2B2238] to-[#171521] p-6 text-center shadow-2xl">
+            <button onClick={() => !adPlaying && setPopup(null)} className="absolute top-3.5 right-3.5 rounded-full bg-white/10 p-1.5 text-white/70">
+              <X className="h-4 w-4" />
+            </button>
+            <p className="text-sm font-extrabold text-white">Gandakan Hadiahmu (Opsional)</p>
+            <div className="mx-auto my-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
+              <Coins className="h-8 w-8" />
+            </div>
+            <p className="text-3xl font-extrabold text-amber-300">{popup.ad.toLocaleString("id-ID")} Koin</p>
+            <p className="mt-1 text-[11px] text-white/60">Setara Rp {Math.floor(popup.ad / 10).toLocaleString("id-ID")}</p>
+
+            <button
+              disabled={adPlaying}
+              onClick={triggerAdClaim}
+              className="btn-anim mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 py-3 text-xs font-extrabold text-[#171521]"
+            >
+              {adPlaying ? <><Tv className="h-4 w-4 animate-pulse" /> Memutar Iklan...</> : <><PlayCircle className="h-4 w-4" /> Klaim semua [AD]</>}
+            </button>
+
+            <button
+              disabled={adPlaying}
+              onClick={() => finishClaim(popup.base, popup.title)}
+              className="mt-3.5 block w-full text-xs font-semibold text-white/80 underline"
+            >
+              Klaim langsung {popup.base.toLocaleString("id-ID")} koin (tanpa iklan)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showTerms && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center">
+          <div className="w-full max-w-md rounded-t-3xl border border-white/15 bg-[#1E1B2B] p-5 sm:rounded-3xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-white">Syarat &amp; Ketentuan Reward</h3>
+              <button onClick={() => setShowTerms(false)} className="rounded-full bg-white/10 p-1.5 text-white/75">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs leading-relaxed text-white/75">
+              <li>Kurs tetap: <strong>10 Koin = Rp 1</strong>, otomatis dikonversi ke estimasi saldo Rupiah.</li>
+              <li>Penarikan mengikuti tingkatan nominal (Rp 15.000, Rp 30.000, Rp 80.000) dengan syarat wajib masuk <strong>7 hari berturut-turut</strong>.</li>
+              <li>Dana dikirim ke akun <strong>OVO</strong> atau <strong>GoPay</strong> yang ditautkan setelah verifikasi dalam <strong>3 hingga 5 hari kerja</strong>.</li>
+            </ol>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

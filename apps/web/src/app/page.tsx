@@ -22,7 +22,7 @@ export default function KlipraReelsApp() {
   const [watchHistory, setWatchHistory] = useState<WatchHistoryItem[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [points, setPoints] = useState<number>(250);
+  const [points, setPoints] = useState<number>(0);
   const [checkedInToday, setCheckedInToday] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -297,15 +297,10 @@ export default function KlipraReelsApp() {
           {activeTab === "rewards" && (
             <RewardsTab
               points={points}
+              onAddPoints={(amt: number) => { const next = Math.max(0, points + amt); setPoints(next);  }}
               checkedInToday={checkedInToday}
               watchedCount={watchHistory.length}
-              onClaimDaily={() => {
-                if (checkedInToday) return;
-                const next = points + 100;
-                setPoints(next);
-                localStorage.setItem("kliprareels_points_v1", String(next));
-                setCheckedInToday(true);
-              }}
+              onClaimDaily={() => setCheckedInToday(true)}
               onGoWatch={() => setActiveTab("foryou")}
             />
           )}
