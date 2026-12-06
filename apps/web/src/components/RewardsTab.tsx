@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Coins, History, Info, PlayCircle, Sparkles, Tv, Wallet, X } from "lucide-react";
+import { ArrowLeft, Check, Coins, History, Info, PlayCircle, Sparkles, Tv, Wallet, X, Lock } from "lucide-react";
 
 interface RewardsTabProps {
   points: number;
@@ -36,6 +36,7 @@ const WITHDRAW_TIERS = [
 export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily, onAddPoints, onGoWatch }: RewardsTabProps) {
 
   const [saldoRupiah, setSaldoRupiah] = useState(0);
+
 
   useEffect(() => {
     const todayKey = new Date().toLocaleDateString("en-CA");
@@ -86,6 +87,36 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
 
   const rupiah = saldoRupiah;
   const nextMilestone = MILESTONES.find((m) => !claimedIds.includes(m.id));
+
+  const [watchSeconds, setWatchSeconds] = useState(0);
+
+  useEffect(() => {
+    const syncWatch = () => {
+      const todayKey = new Date().toLocaleDateString("en-CA");
+      const savedDate = localStorage.getItem("klipra_watch_date");
+      if (savedDate !== todayKey) {
+        localStorage.setItem("klipra_watch_date", todayKey);
+        localStorage.setItem("klipra_watch_seconds", "0");
+        setWatchSeconds(0);
+      } else {
+        setWatchSeconds(Number(localStorage.getItem("klipra_watch_seconds") || "0"));
+      }
+    };
+    syncWatch();
+    const iv = setInterval(syncWatch, 1000);
+    return () => clearInterval(iv);
+  }, []);
+
+  const getReqSeconds = (item: { label?: string; minutes?: number }) => {
+    if (typeof item.minutes === "number") return item.minutes * 60;
+    const m = String(item.label || "").match(/(\d+)/);
+    return m ? Number(m[1]) * 60 : 300;
+  };
+  const nextReqSeconds = nextMilestone ? getReqSeconds(nextMilestone) : 0;
+  const canClaimNext = Boolean(nextMilestone && watchSeconds >= nextReqSeconds);
+  const remainSeconds = nextMilestone ? Math.max(0, nextReqSeconds - watchSeconds) : 0;
+  const remainText = `${String(Math.floor(remainSeconds / 60)).padStart(2, "0")}:${String(remainSeconds % 60).padStart(2, "0")}`;
+
   const dailyBase = streak === 7 ? 3000 : 200 + streak * 50;
   const dailyAd = dailyBase * 2;
 
@@ -126,7 +157,8 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
   };
 
   if (view === "history") {
-    return (
+
+  return (
       <div className="space-y-4">
         <div className="flex items-center gap-3">
           <button onClick={() => setView("main")} className="rounded-full bg-white/10 p-2 text-white">
@@ -294,16 +326,26 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
           {MILESTONES.map((item) => {
             const done = claimedIds.includes(item.id);
             const active = nextMilestone?.id === item.id;
+            const reqSec = getReqSeconds(item);
+            const ready = active && watchSeconds >= reqSec;
             return (
               <div
                 key={item.id}
-                onClick={() => !done && setPopup({ title: `Bonus Nonton ${item.label}`, base: item.base, ad: item.ad, milestoneId: item.id })}
-                className={`flex cursor-pointer flex-col items-center rounded-xl border p-2 text-center ${
-                  done ? "border-emerald-400/30 bg-emerald-400/10 opacity-70" : active ? "border-amber-400 bg-amber-400/15" : "border-white/10 bg-[#171521]"
+                onClick={() => ready && setPopup({ title: `Bonus Nonton ${item.label}`, base: item.base, ad: item.ad, milestoneId: item.id })}
+                className={`flex flex-col items-center rounded-xl border p-2 text-center transition ${
+                  done
+                    ? "border-emerald-400/30 bg-emerald-400/10 opacity-75"
+                    : ready
+                    ? "cursor-pointer border-amber-400 bg-amber-400/20 shadow-md shadow-amber-500/10"
+                    : active
+                    ? "border-amber-400/50 bg-[#171521]"
+                    : "cursor-not-allowed border-white/5 bg-[#171521]/50 opacity-40"
                 }`}
               >
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400/20 text-amber-300">
-                  {done ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Coins className="h-3.5 w-3.5" />}
+                <div className={`flex h-6 w-6 items-center justify-center rounded-full ${
+                  done ? "bg-emerald-400/20 text-emerald-400" : active ? "bg-amber-400/20 text-amber-300" : "bg-white/5 text-white/40"
+                }`}>
+                  {done ? <Check className="h-3.5 w-3.5" /> : active ? <Coins className="h-3.5 w-3.5" /> : <Lock className="h-3 w-3" />}
                 </div>
                 <span className="mt-1 text-xs font-extrabold text-white">{item.base}</span>
                 <span className="text-[9px] text-white/55">{item.label}</span>
@@ -313,11 +355,15 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
         </div>
 
         <button
-          disabled={!nextMilestone}
-          onClick={() => nextMilestone && setPopup({ title: `Bonus Nonton ${nextMilestone.label}`, base: nextMilestone.base, ad: nextMilestone.ad, milestoneId: nextMilestone.id })}
-          className="btn-anim w-full rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-[#171521] disabled:bg-white/10 disabled:text-white/40"
+          disabled={!canClaimNext}
+          onClick={() => canClaimNext && nextMilestone && setPopup({ title: `Bonus Nonton ${nextMilestone.label}`, base: nextMilestone.base, ad: nextMilestone.ad, milestoneId: nextMilestone.id })}
+          className="btn-anim w-full rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-[#171521] transition disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/40"
         >
-          {nextMilestone ? `Klaim (${nextMilestone.base} Koin)` : "Semua Bonus Nonton Diklaim"}
+          {!nextMilestone
+            ? "Semua Bonus Nonton Diklaim"
+            : canClaimNext
+            ? `Klaim (${nextMilestone.base} Koin)`
+            : `Tonton drama ${remainText} lagi untuk klaim`}
         </button>
       </div>
 

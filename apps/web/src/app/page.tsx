@@ -30,6 +30,39 @@ export default function KlipraReelsApp() {
   const [playingState, setPlayingState] = useState<{ drama: Drama; episodeIndex: number } | null>(null);
   const [logoTapCount, setLogoTapCount] = useState(0);
 
+  const [watchSeconds, setWatchSeconds] = useState<number>(0);
+  const [wheelHidden, setWheelHidden] = useState<boolean>(false);
+  const isWatchingDrama = activeTab === "foryou" || playingState !== null;
+
+  useEffect(() => {
+    const todayKey = new Date().toLocaleDateString("en-CA");
+    const savedDate = localStorage.getItem("klipra_watch_date");
+    if (savedDate !== todayKey) {
+      localStorage.setItem("klipra_watch_date", todayKey);
+      localStorage.setItem("klipra_watch_seconds", "0");
+      setWatchSeconds(0);
+    } else {
+      setWatchSeconds(Number(localStorage.getItem("klipra_watch_seconds") || "0"));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isWatchingDrama) return;
+    const timer = setInterval(() => {
+      const todayKey = new Date().toLocaleDateString("en-CA");
+      const savedDate = localStorage.getItem("klipra_watch_date");
+      setWatchSeconds((prev) => {
+        const base = savedDate !== todayKey ? 0 : prev;
+        const next = base + 1;
+        localStorage.setItem("klipra_watch_date", todayKey);
+        localStorage.setItem("klipra_watch_seconds", String(next));
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isWatchingDrama]);
+
+
   useEffect(() => {
     try {
       const d = localStorage.getItem("kliprareels_dramas_v1");
@@ -439,6 +472,40 @@ export default function KlipraReelsApp() {
           onRecordHistory={handleRecordHistory}
         />
       )}
+
+      {isWatchingDrama && !wheelHidden && (
+        <div className="fixed right-3 top-20 z-50 flex flex-col items-center">
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Sembunyikan roda koin"
+              onClick={(e) => {
+                e.stopPropagation();
+                setWheelHidden(true);
+              }}
+              className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-[#171521]/95 text-white/80 shadow hover:text-white"
+            >
+              <X className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPlayingState(null);
+                setActiveTab("rewards");
+              }}
+              className="group flex flex-col items-center rounded-2xl border border-amber-400/40 bg-[#171521]/90 p-2 shadow-lg shadow-black/50 backdrop-blur-md active:scale-95"
+            >
+              <div className="relative flex h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-amber-400 bg-amber-400/15 animate-[spin_8s_linear_infinite]">
+                <Coins className="h-5 w-5 text-amber-300" />
+              </div>
+              <span className="mt-1 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+                {Math.floor(watchSeconds / 60)}m {String(watchSeconds % 60).padStart(2, "0")}s
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
