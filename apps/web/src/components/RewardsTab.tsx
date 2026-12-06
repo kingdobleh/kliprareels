@@ -147,7 +147,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-[#211E2E] p-4">
-          <button type="button" onClick={() => setShowTerms(true)} className="flex items-center gap-1.5 py-1 text-xs text-white/70 active:opacity-70">Estimasi Saldo <Info className="h-4 w-4 text-amber-300" /></button>
+          <button type="button" onClick={() => setShowTerms(true)} className="flex items-center gap-1.5 py-1 text-xs text-white/70 active:opacity-70">Saldo Rupiah <Info className="h-4 w-4 text-amber-300" /></button>
           <p className="mt-1 text-2xl font-extrabold text-white">
             Rp {rupiah.toLocaleString("id-ID")} <span className="text-xs font-semibold text-amber-300">= {points.toLocaleString("id-ID")} Koin</span>
           </p>
@@ -218,7 +218,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
               </button>
             </div>
             <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs leading-relaxed text-white/75">
-              <li>Kurs tetap: <strong>10 Koin = Rp 1</strong>, otomatis dikonversi ke estimasi saldo Rupiah.</li>
+              <li>Kurs tetap: <strong>10 Koin = Rp 1</strong>. Koin hari ini otomatis dikonversi menjadi Saldo Rupiah setiap pukul <strong>00:00</strong>.</li>
               <li>Penarikan mengikuti tingkatan nominal (Rp 15.000, Rp 30.000, Rp 80.000) dengan syarat wajib masuk <strong>7 hari berturut-turut</strong>.</li>
               <li>Dana dikirim ke akun <strong>OVO</strong> atau <strong>GoPay</strong> yang ditautkan setelah verifikasi dalam <strong>3 hingga 5 hari kerja</strong>.</li>
             </ol>
@@ -245,12 +245,12 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
           <div>
             <p className="text-2xl font-extrabold text-white">Rp {rupiah.toLocaleString("id-ID")}</p>
             <button onClick={() => setShowTerms(true)} className="mt-0.5 flex items-center gap-1 text-[11px] text-white/60">
-              Koin otomatis jadi Rp <Info className="h-3 w-3 text-amber-300" />
+              Otomatis cv jam 00:00 <Info className="h-3 w-3 text-amber-300" />
             </button>
           </div>
           <div className="text-right">
             <p className="text-2xl font-extrabold text-amber-300">{points.toLocaleString("id-ID")}</p>
-            <p className="mt-0.5 text-[11px] text-white/55">Total Koin</p>
+            <p className="mt-0.5 text-[11px] text-white/55">Koin Hari Ini</p>
           </div>
         </div>
 
@@ -367,7 +367,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
               </button>
             </div>
             <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs leading-relaxed text-white/75">
-              <li>Kurs tetap: <strong>10 Koin = Rp 1</strong>, otomatis dikonversi ke estimasi saldo Rupiah.</li>
+              <li>Kurs tetap: <strong>10 Koin = Rp 1</strong>. Koin hari ini otomatis dikonversi menjadi Saldo Rupiah setiap pukul <strong>00:00</strong>.</li>
               <li>Penarikan mengikuti tingkatan nominal (Rp 15.000, Rp 30.000, Rp 80.000) dengan syarat wajib masuk <strong>7 hari berturut-turut</strong>.</li>
               <li>Dana dikirim ke akun <strong>OVO</strong> atau <strong>GoPay</strong> yang ditautkan setelah verifikasi dalam <strong>3 hingga 5 hari kerja</strong>.</li>
             </ol>
