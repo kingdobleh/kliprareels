@@ -15,6 +15,8 @@ export interface NetworkIntelInput {
   isVpn?: boolean;
   isProxy?: boolean;
   isDatacenter?: boolean;
+  serverNowMs?: number;
+  serverDateWib?: string;
 }
 
 function hashString(input: string): string {
@@ -145,8 +147,24 @@ export async function fetchServerNetworkIntel(): Promise<NetworkIntelInput> {
       isVpn: Boolean(data.isVpn),
       isProxy: Boolean(data.isProxy),
       isDatacenter: Boolean(data.isDatacenter),
+      serverNowMs: typeof data.serverNowMs === "number" ? data.serverNowMs : undefined,
+      serverDateWib: typeof data.serverDateWib === "string" ? data.serverDateWib : undefined,
     };
   } catch {
     return {};
   }
+}
+
+export function isDeviceClockTampered(serverNowMs?: number): boolean {
+  if (!serverNowMs) return false;
+  return Math.abs(Date.now() - serverNowMs) > REWARDS_CONFIG.maxClockDriftMs;
+}
+
+export function getDiffCalendarDays(fromDateYmd: string, toDateYmd: string): number {
+  const [fy, fm, fd] = fromDateYmd.split("-").map(Number);
+  const [ty, tm, td] = toDateYmd.split("-").map(Number);
+  if (!fy || !ty) return 0;
+  const fromUtc = Date.UTC(fy, fm - 1, fd);
+  const toUtc = Date.UTC(ty, tm - 1, td);
+  return Math.round((toUtc - fromUtc) / 86400000);
 }

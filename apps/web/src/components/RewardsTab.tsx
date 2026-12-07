@@ -1,7 +1,8 @@
 "use client";
 
 import { useRewards } from "@/hooks/useRewards";
-import { fetchServerNetworkIntel, NetworkIntelInput } from "@/lib/deviceGuard";
+import { fetchServerNetworkIntel, getDiffCalendarDays, isDeviceClockTampered, NetworkIntelInput } from "@/lib/deviceGuard";
+import { REWARDS_CONFIG, WithdrawTierConfig } from "@/lib/rewardsConfig";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Coins, History, Info, PlayCircle, Sparkles, Tv, Wallet, X, Lock, ShieldCheck, ShieldAlert, Copy, Users } from "lucide-react";
 
@@ -103,6 +104,69 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
   const inviteCode = (securityReport?.deviceId || "KLP-GUEST").replace("KLP-", "KLIPRA-");
   const isNetworkFlagged = Boolean(securityReport?.isSuspectedVpn || serverNet.isVpn || serverNet.isDatacenter);
 
+  interface WithdrawHistoryItem {
+    rp: number;
+    timestampMs: number;
+  }
+  const [withdrawRecords, setWithdrawRecords] = useState<WithdrawHistoryItem[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("klipra_withdraw_records_v1");
+      if (raw) setWithdrawRecords(JSON.parse(raw));
+    } catch {
+      setWithdrawRecords([]);
+    }
+  }, []);
+
+  const isClockManipulated = isDeviceClockTampered(serverNet.serverNowMs);
+  const trustedTodayWib =
+    !isClockManipulated && serverNet.serverDateWib
+      ? serverNet.serverDateWib
+      : new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+
+  // Otomatis reset streak jika pengguna lupa login/check-in 1 hari penuh (> 1 hari kalender WIB)
+  useEffect(() => {
+    if (isClockManipulated) return;
+    const lastCheckinDate = localStorage.getItem("klipra_last_checkin_wib");
+    if (lastCheckinDate) {
+      const gapDays = getDiffCalendarDays(lastCheckinDate, trustedTodayWib);
+      if (gapDays > 1 && typeof setStreak === "function") {
+        setStreak(0);
+        localStorage.removeItem("klipra_last_checkin_wib");
+      }
+    }
+  }, [isClockManipulated, trustedTodayWib]);
+
+  const getTierAvailability = (tier: WithdrawTierConfig) => {
+    const nowMs = serverNet.serverNowMs || Date.now();
+    const windowMs = tier.periodDays * 86400000;
+    const usedInPeriod = withdrawRecords.filter(
+      (item) => item.rp === tier.rp && nowMs - item.timestampMs < windowMs
+    ).length;
+
+    const missingPrevTier =
+      tier.requiresPreviousTierRp &&
+      !withdrawRecords.some((item) => item.rp === tier.requiresPreviousTierRp);
+
+    if (missingPrevTier) {
+      return {
+        allowed: false,
+        usedInPeriod,
+        lockReason: `Wajib tarik Rp ${tier.requiresPreviousTierRp?.toLocaleString("id-ID")} dulu`,
+      };
+    }
+    if (usedInPeriod >= tier.maxCount) {
+      return {
+        allowed: false,
+        usedInPeriod,
+        lockReason: `Limit tercapai (${tier.periodLabel})`,
+      };
+    }
+    return { allowed: true, usedInPeriod, lockReason: "" };
+  };
+
+
 
   useEffect(() => {
     const syncWatch = () => {
@@ -200,8 +264,16 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
   }
 
   if (view === "withdraw") {
-    const activeTier = WITHDRAW_TIERS.find((t) => t.rp === selectedTier) || WITHDRAW_TIERS[0];
-    const canWithdraw = points >= activeTier.coins && streak >= 7 && walletNumber.trim().length >= 9;
+    const tiersList = REWARDS_CONFIG.withdrawTiers;
+    const activeTier = tiersList.find((t) => t.rp === selectedTier) || tiersList[0];
+    const activeStatus = getTierAvailability(activeTier);
+    const totalAvailableIdr = rupiah + saldoRupiah;
+    const canWithdraw =
+      !isClockManipulated &&
+      activeStatus.allowed &&
+      totalAvailableIdr >= activeTier.rp &&
+      streak >= 7 &&
+      walletNumber.trim().length >= 9;
 
     return (
       <div className="space-y-4 pb-8">
@@ -223,25 +295,44 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
 
         <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#211E2E] p-4">
           <h3 className="text-xs font-extrabold uppercase text-white/75">Pilih Tingkatan Penarikan</h3>
-          {WITHDRAW_TIERS.map((tier) => (
-            <div
-              key={tier.rp}
-              onClick={() => setSelectedTier(tier.rp)}
-              className={`cursor-pointer rounded-xl border p-3.5 transition ${
-                selectedTier === tier.rp ? "border-amber-400 bg-amber-400/15" : "border-white/10 bg-[#171521]"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-base font-extrabold text-white">Rp {tier.rp.toLocaleString("id-ID")}</span>
-                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
-                  Sisa {tier.slots} slot hari ini
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] text-white/60">
-                Masuk selama 7 hari berturut-turut ({streak}/7) • Butuh {tier.coins.toLocaleString("id-ID")} Koin
-              </p>
-            </div>
-          ))}
+          {tiersList.map((tier) => {
+              const status = getTierAvailability(tier);
+              const isSelected = selectedTier === tier.rp;
+              return (
+                <div
+                  key={tier.rp}
+                  onClick={() => setSelectedTier(tier.rp)}
+                  className={`cursor-pointer rounded-xl border p-3.5 transition-all duration-200 ${
+                    !status.allowed
+                      ? "border-white/10 bg-[#171521]/60 opacity-75"
+                      : isSelected
+                      ? "border-amber-400 bg-amber-400/15"
+                      : "border-white/10 bg-[#171521]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-base font-extrabold text-white">
+                        Rp {tier.rp.toLocaleString("id-ID")}
+                      </span>
+                      <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                        {tier.periodLabel} ({status.usedInPeriod}/{tier.maxCount})
+                      </span>
+                    </div>
+                    {!status.allowed && (
+                      <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300">
+                        {status.lockReason}
+                      </span>
+                    )}
+                  </div>
+                  {tier.requiresPreviousTierRp && (
+                    <p className="mt-1 text-[10px] text-white/55">
+                      Syarat berjenjang: Selesaikan penarikan Rp {tier.requiresPreviousTierRp.toLocaleString("id-ID")} terlebih dahulu
+                    </p>
+                  )}
+                </div>
+              );
+            })}
 
           <div className="pt-2">
             <div className="mb-2 flex items-center justify-between text-xs">
@@ -262,8 +353,17 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
           <button
             disabled={!canWithdraw}
             onClick={() => {
-              onAddPoints?.(-activeTier.coins);
-              pushLog(`Penarikan ${wallet}`, `-Rp ${activeTier.rp.toLocaleString("id-ID")} (Diproses)`);
+              if (saldoRupiah >= activeTier.rp) {
+                    const nextSaldoRp = saldoRupiah - activeTier.rp;
+                    setSaldoRupiah(nextSaldoRp);
+                    localStorage.setItem("klipra_rp_balance", String(nextSaldoRp));
+                  } else {
+                    onAddPoints?.(-activeTier.coins);
+                  }
+                  const nextRecs = [{ rp: activeTier.rp, timestampMs: serverNet.serverNowMs || Date.now() }, ...withdrawRecords];
+                  setWithdrawRecords(nextRecs);
+                  localStorage.setItem("klipra_withdraw_records_v1", JSON.stringify(nextRecs));
+                  pushLog(`Penarikan ${wallet}`, `-Rp ${activeTier.rp.toLocaleString("id-ID")} (Diproses)`);
               alert(`Pengajuan penarikan Rp ${activeTier.rp.toLocaleString("id-ID")} ke ${wallet} (${walletNumber}) berhasil! Estimasi verifikasi 3–5 hari kerja.`);
               setView("main");
             }}

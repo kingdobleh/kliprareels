@@ -23,6 +23,13 @@ export async function GET(req: NextRequest) {
     !REWARDS_CONFIG.referral.allowedCountryCodes.includes(ipCountryCode as "ID");
 
   const isVpn = isDatacenter || isForeignCountry;
+  const now = new Date();
+  const serverDateWib = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
 
   return NextResponse.json({
     ip: clientIp,
@@ -31,6 +38,8 @@ export async function GET(req: NextRequest) {
     isVpn,
     isProxy: isDatacenter,
     isDatacenter,
-    checkedAt: new Date().toISOString(),
+    serverNowMs: now.getTime(),
+    serverDateWib,
+    checkedAt: now.toISOString(),
   });
 }
