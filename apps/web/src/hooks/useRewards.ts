@@ -96,7 +96,10 @@ export function useRewards(isWatchingDrama: boolean) {
       });
 
       const validCountBefore = referrals.filter((r) => r.status === "valid").length;
-      const earnedIdr = check.status === "valid" ? getReferralRewardIdr(validCountBefore) : 0;
+      const target = REWARDS_CONFIG.referral.vaultTargetIdr;
+      const remainingRoom = Math.max(0, target - referralVaultIdr);
+      const rawReward = check.status === "valid" ? getReferralRewardIdr(validCountBefore) : 0;
+      const earnedIdr = Math.min(remainingRoom, rawReward);
 
       const record: ReferralRecord = {
         id: `REF-${Date.now()}`,
@@ -116,7 +119,7 @@ export function useRewards(isWatchingDrama: boolean) {
 
       if (earnedIdr > 0) {
         setReferralVaultIdr((prev) => {
-          const nextVault = prev + earnedIdr;
+          const nextVault = Math.min(REWARDS_CONFIG.referral.vaultTargetIdr, prev + earnedIdr);
           localStorage.setItem("klipra_ref_vault_idr", String(nextVault));
           return nextVault;
         });
@@ -131,7 +134,7 @@ export function useRewards(isWatchingDrama: boolean) {
     const target = REWARDS_CONFIG.referral.vaultTargetIdr;
     if (referralVaultIdr < target) return 0;
 
-    const claimedAmount = referralVaultIdr;
+    const claimedAmount = target;
     const currentMainRp = Number(localStorage.getItem("klipra_rp_balance") || "0");
     const updatedMainRp = currentMainRp + claimedAmount;
 

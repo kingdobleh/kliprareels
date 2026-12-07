@@ -536,11 +536,12 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
           {/* Brankas Progresif Menuju Rp 50.000 */}
           {(() => {
             const target = rewardCfg.referral.vaultTargetIdr;
-            const pct = Math.min(100, Math.round((referralVaultIdr / target) * 100));
-            const canOpenClaim = referralVaultIdr >= target;
+            const cappedVault = Math.min(target, referralVaultIdr);
+            const pct = Math.min(100, Math.round((cappedVault / target) * 100));
+            const canOpenClaim = cappedVault >= target;
             const validCount = referrals.filter((x) => x.status === "valid").length;
             const invalidCount = referrals.filter((x) => x.status === "invalid").length;
-            const remainRp = Math.max(0, target - referralVaultIdr);
+            const remainRp = Math.max(0, target - cappedVault);
 
             return (
               <div className="space-y-2.5 rounded-xl border border-amber-400/20 bg-[#171521] p-3">
@@ -548,7 +549,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Brankas Referral</p>
                     <p className="text-lg font-extrabold text-amber-300">
-                      Rp {referralVaultIdr.toLocaleString("id-ID")}{" "}
+                      Rp {cappedVault.toLocaleString("id-ID")}{" "}
                       <span className="text-xs font-semibold text-white/40">/ Rp {target.toLocaleString("id-ID")}</span>
                     </p>
                   </div>
@@ -576,7 +577,7 @@ export function RewardsTab({ points, checkedInToday, watchedCount, onClaimDaily,
                   className="btn-anim w-full rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 py-2.5 text-xs font-extrabold text-[#171521] shadow-lg shadow-emerald-500/20 transition-all duration-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:from-white/10 disabled:to-white/10 disabled:text-white/40 disabled:shadow-none"
                 >
                   {canOpenClaim
-                    ? `Klaim Rp ${referralVaultIdr.toLocaleString("id-ID")} ke Saldo Rp!`
+                    ? `Klaim Rp ${target.toLocaleString("id-ID")} ke Saldo Rp!`
                     : `Kurang Rp ${remainRp.toLocaleString("id-ID")} lagi untuk buka klaim`}
                 </button>
               </div>
