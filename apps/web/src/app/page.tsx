@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bookmark, Coins, Crown, Flame, Gift, Home, Play, Search, Sparkles, User, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import LoginScreen from "@/components/LoginScreen";
 import { VerticalPlayer } from "@/components/VerticalPlayer";
 import { AdminDashboard } from "@/components/AdminDashboard";
 import { ForYouFeed } from "@/components/ForYouFeed";
@@ -15,6 +16,8 @@ type HomeCategory = "all" | "dubbing" | "ranking" | "mandarin";
 
 export default function KlipraReelsApp() {
   const [activeTab, setActiveTab] = useState<TabType>("home");
+  const [authReady, setAuthReady] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [homeCategory, setHomeCategory] = useState<HomeCategory>("all");
   const [rankingPeriod, setRankingPeriod] = useState<"daily" | "weekly">("daily");
 
@@ -33,6 +36,11 @@ export default function KlipraReelsApp() {
   const [watchSeconds, setWatchSeconds] = useState<number>(0);
   const [wheelHidden, setWheelHidden] = useState<boolean>(false);
   const isWatchingDrama = activeTab === "foryou" || playingState !== null;
+
+  useEffect(() => {
+    setIsLoggedIn(localStorage.getItem("klipra_logged_in") === "1");
+    setAuthReady(true);
+  }, []);
 
   useEffect(() => {
     const todayKey = new Date().toLocaleDateString("en-CA");
@@ -143,6 +151,17 @@ export default function KlipraReelsApp() {
       setActiveTab("home");
     }
   };
+
+  if (!authReady) return <div className="min-h-screen bg-[#110F18]" />;
+  if (!isLoggedIn) {
+    return (
+      <LoginScreen
+        onSuccess={() => {
+          setIsLoggedIn(true);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col bg-[#171521] text-[#F7F5FA] shadow-2xl">
