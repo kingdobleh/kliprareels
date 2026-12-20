@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bookmark, Coins, Crown, Flame, Gift, Home, Play, Search, Sparkles, User, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import LoginScreen from "@/components/LoginScreen";
+import { supabase } from "@/lib/supabase";
 import { VerticalPlayer } from "@/components/VerticalPlayer";
 import { AdminDashboard } from "@/components/AdminDashboard";
 import { ForYouFeed } from "@/components/ForYouFeed";
@@ -38,8 +39,22 @@ export default function KlipraReelsApp() {
   const isWatchingDrama = activeTab === "foryou" || playingState !== null;
 
   useEffect(() => {
-    setIsLoggedIn(localStorage.getItem("klipra_logged_in") === "1");
-    setAuthReady(true);
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) {
+        localStorage.setItem("klipra_logged_in", "1");
+        setIsLoggedIn(true);
+      } else {
+        setIsLoggedIn(localStorage.getItem("klipra_logged_in") === "1");
+      }
+      setAuthReady(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        localStorage.setItem("klipra_logged_in", "1");
+        setIsLoggedIn(true);
+      }
+    });
+    return () => sub.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
