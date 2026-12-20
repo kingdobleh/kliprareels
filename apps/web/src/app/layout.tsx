@@ -25,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full bg-[#171521] text-[#F7F5FA] selection:bg-[#F04E83] selection:text-white">
-        <SplashScreen>{children}</SplashScreen>
+        <SplashScreen style="curtain">{children}</SplashScreen>
       </body>
     </html>
   );
